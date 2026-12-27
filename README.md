@@ -17,3 +17,7 @@ Microphone processing stays in the browser. Use headphones to reduce feedback.
 The file `data/recorded-catalogue.example.json` lists the recorded tracks from the local project. To enable a track, add its entry to `data/songs.json`, supply the corresponding audio files at the listed paths, and add its timed lyrics. The example contains metadata only.
 
 Set each song's `difficulty` to `Easy`, `Medium` or `Hard` to show its level. Tiles are created from timed words. You can also supply `data/lyrics/<id>.json` as an array of [start, end, word] triples relative to the clip start.
+
+## Transcribe local recordings
+
+On Apple Silicon, install ffmpeg and `mlx-whisper` in a Python environment, then run `python3 scripts/transcribe_words.py`. Add `--song ID` to process one song. The first run downloads speech model weights. Audio processing stays local. Generated word maps can contain recognition errors, especially with singing. Review them against the recording before use.
