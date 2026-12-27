@@ -4,26 +4,39 @@
     const LANE_KEYS = ['a', 's', 'd', 'f'];
     const KEY_LANES = Object.fromEntries(LANE_KEYS.map((key, lane) => [key, lane]));
     const NOTE_NAMES = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
-    const PITCH_TOLERANCE = 4.2;
-    const HIT_WINDOW_EXTRA = 0.78;
+    const PITCH_TOLERANCE = 2.0;
+    const HIT_WINDOW = 0.5;
+    const FREE_MISSES = 3;
+    const HOLD_RELEASE_GRACE = 0.5;
     const LIVES_MAX = 5;
-    let backingVolume = 0.28, activeBackingVoices = [], backingAudio = new Audio(), backingAudioAudible = false;
-    const AUDIO_NOTE_LEAD_IN = 2;
+    let backingVolume = 0.28, activeBackingVoices = [], backingAudio = $('backingAudio'), backingAudioAudible = false;
+    const AUDIO_NOTE_LEAD_IN = 3;
+    const TILE_TRAVEL_SECONDS = 3.1;
+    let gameSpeed = 0.85, draftSpeed = 0.85;
     backingAudio.preload = 'auto';
-    let songs = [], selectedSong = null, mode = 'keys', audioContext = null, analyser = null, micStream = null, micBuffer = null;
+    let songs = [], selectedSong = null, mode = 'keys', audioContext = null, analyser = null, micStream = null, micBuffer = null, micSource = null;
     let startingSong = false;
     let draftMode = 'keys';
+    const heldKeys = new Set();
     let animationFrame = 0, lastPitchAt = 0, pitchHistory = [], currentPitch = null, calibrationOffset = 0, calibrationPitches = [];
-    let state = 'menu', startedAt = 0, pausedAt = 0, pausedTotal = 0, songTime = 0, score = 0, streak = 0, lives = LIVES_MAX, best = 0, toastTimer = 0;
-    let events = [], tileEls = [], laneEls = [], characterLane = 0;
+    let state = 'menu', startedAt = 0, pausedAt = 0, pausedTotal = 0, songTime = 0, score = 0, streak = 0, lives = LIVES_MAX, freeMisses = FREE_MISSES, best = 0, toastTimer = 0;
+    let events = [], lyricEvents = [], tileEls = [], laneEls = [], characterLane = 0;
+    let lyricLines = [], lyricLineIndex = -1, lyricWordIndex = -1, activeLyricTile = -1;
 
     function midiName(midi) { const n = Math.round(midi); return `${NOTE_NAMES[(n % 12 + 12) % 12]}${Math.floor(n / 12) - 1}`; }
     function frequencyToMidi(freq) { return 69 + 12 * Math.log2(freq / 440); }
     function median(values) { const v = [...values].sort((a,b) => a-b); return v.length ? v[Math.floor(v.length/2)] : null; }
     function formatTime(seconds) { const s = Math.max(0, Math.floor(seconds)); return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; }
-    function showToast(message) { $('toast').textContent = message; $('toast').classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2100); }
+    function showToast(message, duration = 2100) { $('toast').textContent = message; $('toast').classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), duration); }
     function bestKey(song) { return `vocal-tiles-best-${song.id}`; }
     function songCountdown() { return Math.max(1, Number(selectedSong?.countdownSeconds) || 3); }
+
+    function preparePlaybackSpeed() {
+      backingAudio.defaultPlaybackRate = gameSpeed;
+      backingAudio.playbackRate = gameSpeed;
+      backingAudio.preservesPitch = true;
+      if ('webkitPreservesPitch' in backingAudio) backingAudio.webkitPreservesPitch = true;
+    }
 
     async function ensureAudioContext() {
       if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
@@ -76,10 +89,36 @@
       if (!selectedSong?.audioUrl) return;
       backingAudio.pause();
       backingAudio.src = selectedSong.audioUrl;
+      preparePlaybackSpeed();
       backingAudio.volume = 0;
       backingAudioAudible = false;
-      backingAudio.currentTime = Math.max(0, selectedSong.clipStart - songCountdown() - AUDIO_NOTE_LEAD_IN);
       backingAudio.play().catch(error => console.warn('Backing audio could not start', error));
+    }
+
+    function waitForAudioState(predicate, events, timeout = 12000) {
+      if (predicate()) return Promise.resolve();
+      return new Promise((resolve, reject) => {
+        const cleanup = () => {
+          clearTimeout(timer);
+          events.forEach(name => backingAudio.removeEventListener(name, check));
+          backingAudio.removeEventListener('error', fail);
+        };
+        const check = () => { if (predicate()) { cleanup(); resolve(); } };
+        const fail = () => { cleanup(); reject(new Error('Could not load the recording.')); };
+        const timer = setTimeout(() => { cleanup(); reject(new Error('The recording took too long to load.')); }, timeout);
+        events.forEach(name => backingAudio.addEventListener(name, check));
+        backingAudio.addEventListener('error', fail);
+        check();
+      });
+    }
+
+    async function seekBackingTo(time) {
+      await waitForAudioState(() => backingAudio.readyState >= 1, ['loadedmetadata', 'loadeddata', 'canplay']);
+      backingAudio.currentTime = time;
+      await waitForAudioState(
+        () => !backingAudio.seeking && Math.abs(backingAudio.currentTime - time) < 0.25,
+        ['seeked', 'timeupdate', 'canplay']
+      );
     }
 
     async function generateAudioNoteMap(song) {
@@ -201,7 +240,9 @@
         await startRun();
       } catch (error) {
         backingAudio.pause();
-        showToast(error.message || 'Could not start this song.');
+        showToast(error.name === 'NotAllowedError'
+          ? 'Microphone access was denied. Allow it in your browser or choose keyboard mode.'
+          : error.message || 'Could not start this song.', 4500);
       } finally {
         startingSong = false;
         button.classList.remove('starting');
@@ -212,7 +253,8 @@
     function showDialog(kind = 'start') {
       const isCalibration = kind === 'calibrate';
       const isMode = kind === 'mode';
-      if (isMode) draftMode = mode;
+      if (isMode) { draftMode = mode; draftSpeed = gameSpeed; $('playSpeed').value = String(gameSpeed); }
+      $('speedOptions').classList.toggle('hidden', !isMode);
       $('dialogOverlay').classList.remove('result-screen');
       $('resultsStats').classList.add('hidden');
       $('dialogOverlay').classList.add('show');
@@ -230,73 +272,102 @@
     function hideDialog() {
       $('dialogOverlay').classList.remove('show', 'result-screen');
       $('resultsStats').classList.add('hidden');
+      $('speedOptions').classList.add('hidden');
     }
 
     async function enableMic() {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser does not provide microphone access. Open the game at http://127.0.0.1:8000 in Chrome or Edge.');
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Microphone access is unavailable in this browser.');
       await ensureAudioContext();
-      if (!micStream) {
-        micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false, channelCount: 1 }, video: false });
-        const source = audioContext.createMediaStreamSource(micStream);
-        analyser = audioContext.createAnalyser();
-        analyser.fftSize = 2048;
-        analyser.smoothingTimeConstant = 0;
-        source.connect(analyser);
-        micBuffer = new Float32Array(analyser.fftSize);
-      }
-      return true;
+      if (micStream?.getAudioTracks().some(track => track.readyState === 'live')) return;
+      stopMic();
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true, channelCount: 1 },
+        video: false
+      });
+      micSource = audioContext.createMediaStreamSource(micStream);
+      analyser = audioContext.createAnalyser();
+      analyser.fftSize = 4096;
+      analyser.smoothingTimeConstant = 0;
+      micSource.connect(analyser);
+      micBuffer = new Float32Array(analyser.fftSize);
     }
 
-    // YIN-style difference function. Returns fundamental frequency or null for silence/noisy frames.
+    function stopMic() {
+      micSource?.disconnect();
+      micStream?.getTracks().forEach(track => track.stop());
+      micSource = null; micStream = null; analyser = null; micBuffer = null;
+      pitchHistory = []; currentPitch = null; lastPitchAt = 0;
+    }
+
+    // Estimate the fundamental with a downsampled YIN difference curve.
     function detectPitch(buffer, sampleRate) {
-      let rms = 0;
-      for (let i = 0; i < buffer.length; i++) rms += buffer[i] * buffer[i];
-      rms = Math.sqrt(rms / buffer.length);
-      if (rms < 0.009) return null;
-      const half = Math.floor(buffer.length / 2);
-      const minTau = Math.max(2, Math.floor(sampleRate / 850));
-      const maxTau = Math.min(half - 1, Math.floor(sampleRate / 75));
-      const difference = new Float32Array(maxTau + 1);
-      for (let tau = minTau; tau <= maxTau; tau++) {
-        let sum = 0;
-        for (let i = 0; i < half; i++) { const delta = buffer[i] - buffer[i + tau]; sum += delta * delta; }
-        difference[tau] = sum;
+      const stride = Math.max(1, Math.round(sampleRate / 12000));
+      const samples = new Float32Array(Math.floor(buffer.length / stride));
+      let energy = 0, mean = 0;
+      for (let i = 0; i < samples.length; i++) {
+        let value = 0;
+        for (let j = 0; j < stride; j++) value += buffer[i * stride + j];
+        samples[i] = value / stride;
+        mean += samples[i];
       }
+      mean /= samples.length;
+      for (let i = 0; i < samples.length; i++) {
+        samples[i] -= mean;
+        energy += samples[i] * samples[i];
+      }
+      if (Math.sqrt(energy / samples.length) < 0.0035) return null;
+      const rate = sampleRate / stride;
+      const half = Math.floor(samples.length / 2);
+      const minTau = Math.max(2, Math.floor(rate / 1000));
+      const maxTau = Math.min(half - 1, Math.floor(rate / 65));
+      const curve = new Float32Array(maxTau + 1);
+      curve[0] = 1;
       let running = 0;
-      const cmnd = new Float32Array(maxTau + 1);
-      for (let tau = minTau; tau <= maxTau; tau++) { running += difference[tau]; cmnd[tau] = running ? difference[tau] * (tau - minTau + 1) / running : 1; }
-      let candidate = -1;
-      for (let tau = minTau + 1; tau < maxTau - 1; tau++) {
-        if (cmnd[tau] < 0.16) {
-          while (tau + 1 < maxTau && cmnd[tau + 1] < cmnd[tau]) tau++;
-          candidate = tau;
+      for (let tau = 1; tau <= maxTau; tau++) {
+        let difference = 0;
+        for (let i = 0; i < half; i++) {
+          const delta = samples[i] - samples[i + tau];
+          difference += delta * delta;
+        }
+        running += difference;
+        curve[tau] = running > 0 ? difference * tau / running : 1;
+      }
+      let best = -1;
+      for (let tau = minTau; tau < maxTau; tau++) {
+        if (curve[tau] < 0.22) {
+          while (tau + 1 < maxTau && curve[tau + 1] < curve[tau]) tau++;
+          best = tau;
           break;
         }
       }
-      if (candidate < 0) return null;
-      const left = cmnd[candidate - 1], center = cmnd[candidate], right = cmnd[candidate + 1];
-      const divisor = 2 * (2 * center - right - left);
-      const shift = divisor ? (right - left) / divisor : 0;
-      const period = candidate + Math.max(-0.5, Math.min(0.5, shift));
-      const clarity = 1 - center;
-      if (clarity < 0.72 || !period) return null;
-      const frequency = sampleRate / period;
-      return frequency >= 75 && frequency <= 850 ? frequency : null;
+      if (best < 1 || best >= maxTau || curve[best] > 0.22) return null;
+      const left = curve[best - 1], center = curve[best], right = curve[best + 1];
+      const divisor = 2 * (left - 2 * center + right);
+      const shift = divisor ? (left - right) / divisor : 0;
+      const period = best + Math.max(-0.5, Math.min(0.5, shift));
+      const frequency = rate / period;
+      return frequency >= 65 && frequency <= 1000 ? frequency : null;
+    }
+
+    function pitchDistance(pitch, target) {
+      return Math.abs(((pitch - target + 6) % 12 + 12) % 12 - 6);
     }
 
     function readMic(now) {
-      if (!analyser || now - lastPitchAt < 48) return;
+      if (!analyser || now - lastPitchAt < 35) return;
       lastPitchAt = now;
       analyser.getFloatTimeDomainData(micBuffer);
       const frequency = detectPitch(micBuffer, audioContext.sampleRate);
       if (frequency) {
-        pitchHistory.push(frequencyToMidi(frequency));
-        if (pitchHistory.length > 5) pitchHistory.shift();
+        const pitch = frequencyToMidi(frequency);
+        if (pitchHistory.length && Math.abs(pitch - pitchHistory.at(-1)) > 2.5) pitchHistory = [];
+        pitchHistory.push(pitch);
+        if (pitchHistory.length > 3) pitchHistory.shift();
         currentPitch = median(pitchHistory);
         $('pitchName').textContent = midiName(currentPitch);
         $('pitchLabel').textContent = `${Math.round(frequency)} HZ · LIVE`;
-        $('pitchState').textContent = 'Pitch detected. Keep the note steady.';
-        const cents = ((currentPitch - Math.round(currentPitch)) * 100);
+        $('pitchState').textContent = 'Voice detected. Follow the highlighted word.';
+        const cents = (currentPitch - Math.round(currentPitch)) * 100;
         $('pitchMeter').style.width = `${Math.min(50, Math.abs(cents) / 50 * 50)}%`;
         $('pitchMeter').style.background = cents < 0 ? 'var(--blue)' : 'var(--coral)';
       } else {
@@ -304,7 +375,7 @@
         pitchHistory = [];
         $('pitchName').textContent = '— —';
         $('pitchLabel').textContent = 'LISTENING';
-        $('pitchState').textContent = 'Sing a steady vowel to wake up the pitch meter.';
+        $('pitchState').textContent = 'Sing a steady vowel near the microphone.';
         $('pitchMeter').style.width = '0';
       }
     }
@@ -348,25 +419,82 @@
       return ((relative % 4) + 4) % 4;
     }
 
+    function buildLyricLines() {
+      lyricLines = [];
+      lyricLineIndex = -1;
+      lyricWordIndex = -1;
+      let line = [];
+      for (const event of lyricEvents) {
+        const previous = line.at(-1);
+        const gap = previous ? event.t - (previous.t + previous.duration) : 0;
+        const length = line.reduce((total, word) => total + word.word.length + 1, 0);
+        if (previous && (gap > 0.65 || line.length >= 8 || length + event.word.length > 46 ||
+            /[.!?]$/.test(previous.word))) {
+          lyricLines.push(line);
+          line = [];
+        }
+        event.lineIndex = lyricLines.length;
+        event.wordIndex = line.length;
+        line.push(event);
+      }
+      if (line.length) lyricLines.push(line);
+    }
+
+    function mergeCloseTiles(words) {
+      const tiles = [];
+      for (const word of words) {
+        const previous = tiles.at(-1);
+        const end = word.t + word.duration;
+        const canMerge = previous && previous.lane === word.lane &&
+          pitchDistance(previous.midi, word.midi) <= 0.4 &&
+          word.t - previous.lastWordStart <= 0.42 &&
+          word.t - (previous.t + previous.duration) <= 0.16 &&
+          Math.max(previous.t + previous.duration, end) - previous.t <= 1.35;
+        if (canMerge) {
+          previous.duration = Math.max(previous.t + previous.duration, end) - previous.t;
+          previous.word += ' ' + word.word;
+          previous.wordIndices.push(word.index);
+          previous.lastWordStart = word.t;
+          previous.hold = true;
+        } else {
+          tiles.push({ ...word, wordIndices: [word.index], lastWordStart: word.t, hold: false, holding: false,
+            lastHeldAt: null, judged: false, status: 'pending', guidePlayed: false });
+        }
+      }
+      return tiles.map((tile, index) => {
+        tile.wordIndices.forEach(wordIndex => { words[wordIndex].tileIndex = index; });
+        return { ...tile, index };
+      });
+    }
+
     function buildTrack() {
       const track = $('track');
-      track.querySelectorAll('.tile').forEach(el => el.remove());
+      track.querySelectorAll('.tile, .tile-feedback').forEach(el => el.remove());
       laneEls = [...track.querySelectorAll('.lane')];
       tileEls = [];
+      activeLyricTile = -1;
       const sourceEvents = selectedSong.mappedEvents || selectedSong.events.map(entry => ({ t: entry[0], duration: entry[1], word: entry[2], midi: entry[3] }));
-      events = sourceEvents.map((entry, index) => ({ t: entry.t, duration: entry.duration, word: entry.word, midi: entry.midi + calibrationOffset, lane: laneForMidi(entry.midi + calibrationOffset), index, judged: false, status: 'pending', guidePlayed: false }));
+      lyricEvents = sourceEvents.map((entry, index) => ({ t: entry.t, duration: entry.duration, word: entry.word, midi: entry.midi + calibrationOffset, lane: laneForMidi(entry.midi + calibrationOffset), index, judged: false, status: 'pending', guidePlayed: false }));
+      buildLyricLines();
+      events = mergeCloseTiles(lyricEvents);
       events.forEach(event => {
         const tile = document.createElement('div');
-        tile.className = 'tile word-tile';
+        tile.className = 'tile word-tile' + (event.hold ? ' hold-tile' : '');
         tile.dataset.lane = String(event.lane);
         const key = document.createElement('span');
         key.className = 'tile-key';
         key.textContent = LANE_KEYS[event.lane].toUpperCase();
         const word = document.createElement('span');
         word.className = 'tile-word';
-        word.textContent = event.word;
+        event.wordIndices.forEach((wordIndex, i) => {
+          if (i) word.appendChild(document.createTextNode(' '));
+          const part = document.createElement('span');
+          part.className = 'tile-lyric-word';
+          part.textContent = lyricEvents[wordIndex].word;
+          word.appendChild(part);
+        });
         tile.append(key, word);
-        tile.setAttribute('aria-label', `${event.word}, key ${LANE_KEYS[event.lane].toUpperCase()}`);
+        tile.setAttribute('aria-label', `${event.word}, ${event.hold ? 'hold' : 'key'} ${LANE_KEYS[event.lane].toUpperCase()}`);
         tile.title = event.word;
         tile.style.top = '-60px';
         laneEls[event.lane].appendChild(tile);
@@ -375,7 +503,7 @@
     }
 
     function resetRun() {
-      score = 0; streak = 0; lives = LIVES_MAX; songTime = 0; pausedTotal = 0; pausedAt = 0;
+      score = 0; streak = 0; lives = LIVES_MAX; freeMisses = FREE_MISSES; songTime = 0; pausedTotal = 0; pausedAt = 0;
       characterLane = 0;
       buildTrack(); updateHud();
       $('lyricPrev').textContent = 'Ready when you are';
@@ -401,19 +529,26 @@
       }
       if (selectedSong.audioUrl) calibrationOffset = 0;
       if (selectedSong.audioUrl) {
+        preparePlaybackSpeed();
         backingAudio.volume = 0;
         backingAudioAudible = false;
-        backingAudio.currentTime = Math.max(0, selectedSong.clipStart - songCountdown() - AUDIO_NOTE_LEAD_IN);
-        if (backingAudio.paused) {
-          try { await backingAudio.play(); }
-          catch (error) { console.warn('Backing audio could not start', error); showToast('Could not start the instrumental. Tap START SONG to try again.'); return; }
+        const start = Math.max(0, selectedSong.clipStart - (songCountdown() + AUDIO_NOTE_LEAD_IN) * gameSpeed);
+        try {
+          await seekBackingTo(start);
+          await backingAudio.play();
+        } catch (error) {
+          backingAudio.pause();
+          console.warn('Backing audio could not start', error);
+          showToast(error.message || 'Could not start the recording. Try the song again.', 4500);
+          return;
         }
       }
       resetRun();
       $('menu').classList.remove('active'); $('game').classList.add('active');
       $('songName').textContent = selectedSong.title; $('songArtist').textContent = selectedSong.artist.toUpperCase();
       $('lyricKicker').textContent = selectedSong.lyricWords?.length ? 'SING THE WORD · FOLLOW THE PITCH' : 'FOLLOW THE NOTE · MATCH THE PITCH';
-      $('modeLabel').textContent = `MODE · ${mode === 'mic' ? 'MICROPHONE' : 'KEYBOARD'}`;
+      $('modeLabel').textContent = `MODE · ${mode === 'mic' ? 'MICROPHONE' : 'KEYBOARD'} · ${Math.round(gameSpeed * 100)}% SPEED`;
+      $('trackHint').textContent = mode === 'keys' ? 'PRESS KEYS · HOLD FOR LONG TILES' : 'SING THE WORD · SUSTAIN LONG TILES';
       state = 'countdown'; startedAt = performance.now(); pausedTotal = 0;
       $('calibrateBtn').disabled = Boolean(selectedSong.audioUrl);
       $('lyricWord').textContent = '3'; $('lyricNext').textContent = 'Get ready…';
@@ -424,6 +559,7 @@
 
     function pauseGame() {
       if (state === 'playing' || state === 'countdown') {
+        releaseKeys();
         state = 'paused'; pausedAt = performance.now();
         stopBackingNotes();
         backingAudio.pause();
@@ -444,6 +580,7 @@
     }
 
     function endRun(won = false) {
+      stopMic();
       state = 'over'; cancelAnimationFrame(animationFrame); stopBackingNotes(); backingAudio.pause(); backingAudioAudible = false;
       best = Math.max(best, score);
       localStorage.setItem(bestKey(selectedSong), String(best));
@@ -459,55 +596,157 @@
       $('dialogCancel').textContent = 'BACK TO SONGS'; $('dialogOverlay').classList.add('show', 'result-screen');
     }
 
+    function showTileFeedback(lane, hit, missLabel = 'Miss') {
+      const feedback = document.createElement('div');
+      feedback.className = `tile-feedback ${hit ? 'feedback-hit' : 'feedback-miss'}`;
+      feedback.style.left = `${(lane + 0.5) * 25}%`;
+      feedback.setAttribute('aria-hidden', 'true');
+      const label = document.createElement('span');
+      label.className = 'feedback-label';
+      label.textContent = hit ? 'Nice!' : missLabel;
+      feedback.appendChild(label);
+      if (hit) {
+        for (let i = 0; i < 6; i++) {
+          const spark = document.createElement('i');
+          const angle = i * Math.PI / 3;
+          spark.className = 'feedback-spark';
+          spark.style.setProperty('--dx', `${Math.cos(angle) * 32}px`);
+          spark.style.setProperty('--dy', `${Math.sin(angle) * 26}px`);
+          feedback.appendChild(spark);
+        }
+      }
+      $('track').appendChild(feedback);
+      setTimeout(() => feedback.remove(), 700);
+    }
+
     function hitEvent(event) {
       if (event.judged) return;
-      event.judged = true; event.status = 'hit';
+      event.judged = true; event.holding = false; event.status = 'hit';
+      tileEls[event.index].classList.remove('holding');
       score += 100 + Math.min(streak, 20) * 5; streak++;
       characterLane = event.lane;
       tileEls[event.index].classList.add('hit');
+      showTileFeedback(event.lane, true);
       $('runner').style.left = `${(characterLane + 0.5) * 25}%`;
       updateHud();
     }
 
     function missEvent(event) {
       if (event.judged) return;
-      event.judged = true; event.status = 'miss';
-      lives = Math.max(0, lives - 1);
+      event.judged = true; event.holding = false; event.status = 'miss';
+      tileEls[event.index].classList.remove('holding');
+      const forgiven = freeMisses > 0;
+      if (forgiven) freeMisses--;
+      else lives = Math.max(0, lives - 1);
       streak = 0;
       tileEls[event.index].classList.add('missed');
+      showTileFeedback(event.lane, false, forgiven ? 'Free miss' : 'Miss');
       updateHud();
       if (lives <= 0) endRun(false);
     }
 
+    function acceptEvent(event, time) {
+      if (!event.hold) { hitEvent(event); return; }
+      event.holding = true;
+      event.lastHeldAt = time;
+      event.status = 'holding';
+      tileEls[event.index].classList.add('holding');
+    }
+
+    function updateHold(event) {
+      const active = mode === 'keys'
+        ? heldKeys.has(LANE_KEYS[event.lane])
+        : currentPitch != null && pitchHistory.length >= 2 &&
+          pitchDistance(currentPitch, event.midi) <= PITCH_TOLERANCE;
+      if (active) event.lastHeldAt = songTime;
+      const end = event.t + event.duration;
+      if (songTime >= end - 0.07 && event.lastHeldAt >= end - 0.2) hitEvent(event);
+      else if (songTime - event.lastHeldAt > HOLD_RELEASE_GRACE) missEvent(event);
+    }
+
     function inputLane(lane) {
       if (state !== 'playing' || mode !== 'keys') return;
-      const candidate = events.find(event => !event.judged && songTime >= event.t - 0.18 && songTime <= event.t + event.duration + HIT_WINDOW_EXTRA && event.lane === lane);
-      if (candidate) hitEvent(candidate);
+      const inputTime = selectedSong.audioUrl
+        ? backingAudio.currentTime - selectedSong.clipStart
+        : ((performance.now() - startedAt - pausedTotal) / 1000 - songCountdown()) * gameSpeed;
+      const candidate = events.filter(event => !event.judged && !event.holding && event.lane === lane &&
+        inputTime >= event.t - HIT_WINDOW && inputTime <= event.t + HIT_WINDOW)
+        .sort((a, b) => Math.abs(inputTime - a.t) - Math.abs(inputTime - b.t))[0];
+      if (candidate) acceptEvent(candidate, inputTime);
       else { streak = 0; updateHud(); showToast('Not quite — follow the falling tile.'); }
     }
 
     function updateLyrics() {
-      let active;
-      if (selectedSong.audioUrl) {
-        active = events.filter(event => songTime >= event.t - 0.06 && songTime <= event.t + event.duration + 0.06)
-          .sort((a, b) => Math.abs(songTime - a.t) - Math.abs(songTime - b.t))[0];
-        if (!active) {
-          const previous = [...events].reverse().find(event => event.t < songTime);
-          if (previous && songTime - (previous.t + previous.duration) < 0.18) active = previous;
+      let low = 0, high = lyricEvents.length - 1, activeIndex = -1;
+      while (low <= high) {
+        const middle = (low + high) >> 1;
+        if (lyricEvents[middle].t <= songTime) {
+          activeIndex = middle;
+          low = middle + 1;
+        } else high = middle - 1;
+      }
+      if (activeIndex < 0) {
+        if (lyricLineIndex !== -2) {
+          $('lyricPrev').textContent = 'GET READY';
+          $('lyricWord').textContent = 'Sing along';
+          $('lyricNext').textContent = '';
+          lyricLineIndex = -2;
         }
-      } else active = events.find(event => songTime >= event.t - 0.35 && songTime <= event.t + event.duration + 0.45);
-      const nextIndex = events.findIndex(event => event.t > songTime);
-      if (!active && nextIndex > 0 && !selectedSong.audioUrl) active = events[nextIndex - 1];
-      const index = active ? active.index : -1;
-      $('lyricPrev').textContent = index > 0 ? events[index - 1].word : '♪';
-      $('lyricWord').textContent = active ? active.word : (songTime < events[0].t ? 'Get ready.' : '…');
-      $('lyricNext').textContent = index >= 0 && events[index + 1] ? events[index + 1].word : 'Hold the last note';
-      if (active) {
-        const lead = selectedSong.audioUrl ? 0.06 : 0.35;
-        const tail = selectedSong.audioUrl ? 0.12 : 0.8;
-        const progress = Math.max(0, Math.min(1, (songTime - (active.t - lead)) / (active.duration + lead + tail)));
-        $('lyricProgress').style.width = `${progress * 100}%`;
-      } else $('lyricProgress').style.width = '0%';
+        $('lyricProgress').style.width = '0%';
+        return;
+      }
+      const active = lyricEvents[activeIndex];
+      if (activeLyricTile !== active.tileIndex) {
+        if (activeLyricTile >= 0) {
+          tileEls[activeLyricTile].querySelectorAll('.tile-lyric-word').forEach(word => {
+            word.classList.remove('current');
+            word.classList.add('sung');
+          });
+        }
+        activeLyricTile = active.tileIndex;
+      }
+      const tile = events[activeLyricTile];
+      tileEls[activeLyricTile].querySelectorAll('.tile-lyric-word').forEach((word, i) => {
+        word.classList.toggle('current', tile.wordIndices[i] === activeIndex);
+        word.classList.toggle('sung', tile.wordIndices[i] < activeIndex);
+      });
+      const line = lyricLines[active.lineIndex];
+      if (lyricLineIndex !== active.lineIndex) {
+        const content = document.createDocumentFragment();
+        line.forEach((event, index) => {
+          if (index) content.appendChild(document.createTextNode(' '));
+          const word = document.createElement('span');
+          word.className = 'karaoke-word';
+          word.textContent = event.word;
+          content.appendChild(word);
+        });
+        $('lyricWord').replaceChildren(content);
+        $('lyricPrev').textContent = `LINE ${active.lineIndex + 1} / ${lyricLines.length}`;
+        $('lyricNext').textContent = '';
+        lyricLineIndex = active.lineIndex;
+        lyricWordIndex = -1;
+      }
+      if (lyricWordIndex !== active.wordIndex) {
+        $('lyricWord').querySelectorAll('.karaoke-word').forEach((word, index) => {
+          word.classList.toggle('current', index === active.wordIndex);
+          word.classList.toggle('sung', index < active.wordIndex);
+        });
+        lyricWordIndex = active.wordIndex;
+      }
+      const start = line[0].t;
+      const last = line.at(-1);
+      const duration = Math.max(0.01, last.t + last.duration - start);
+      const progress = Math.max(0, Math.min(1, (songTime - start) / duration));
+      $('lyricProgress').style.width = `${progress * 100}%`;
+    }
+
+    function positionTile(event, time) {
+      const hitY = $('track').clientHeight - 48;
+      const fallRate = (hitY - 20) / TILE_TRAVEL_SECONDS;
+      const extension = event.hold ? Math.max(0, event.duration - 0.22) * fallRate : 0;
+      const tile = tileEls[event.index];
+      tile.style.top = `${hitY - (event.t - time) * fallRate - extension}px`;
+      if (event.hold) tile.style.height = `${30 + extension}px`;
     }
 
     function gameLoop(now) {
@@ -516,12 +755,19 @@
       const countdownSeconds = songCountdown();
       if (elapsed < countdownSeconds) {
         state = 'countdown'; $('lyricWord').textContent = String(Math.max(1, countdownSeconds - Math.floor(elapsed)));
+        const previewTime = selectedSong.audioUrl
+          ? backingAudio.currentTime - selectedSong.clipStart
+          : (elapsed - countdownSeconds) * gameSpeed;
+        events.forEach(event => positionTile(event, previewTime));
         const countdownDuration = selectedSong.audioUrl ? selectedSong.clipEnd - selectedSong.clipStart : events.at(-1).t + events.at(-1).duration;
         $('timeLabel').textContent = `00:00 / ${formatTime(countdownDuration)}`;
         animationFrame = requestAnimationFrame(gameLoop); return;
       }
       state = 'playing';
-      const elapsedSongTime = elapsed - countdownSeconds - (selectedSong.audioUrl ? AUDIO_NOTE_LEAD_IN : 0);
+      const elapsedSongTime = (elapsed - countdownSeconds) * gameSpeed;
+      if (selectedSong.audioUrl && backingAudio.ended && backingAudio.currentTime >= selectedSong.clipEnd - 0.1) {
+        endRun(true); return;
+      }
       if (selectedSong.audioUrl && backingAudio.paused) {
         pauseGame();
         showToast('The instrumental paused, so the run was paused to keep lyrics and tiles in sync.');
@@ -544,20 +790,25 @@
         if (state === 'over') break;
         if (!event.guidePlayed && songTime >= event.t) {
           event.guidePlayed = true;
-          if (!selectedSong.audioUrl) { playGuideNote(event.midi, event.duration); playBackingNote(event.midi, event.duration); }
+          if (!selectedSong.audioUrl) { playGuideNote(event.midi, event.duration / gameSpeed); playBackingNote(event.midi, event.duration / gameSpeed); }
         }
-        const remaining = event.t - songTime;
-        const hitY = $('track').clientHeight - 48;
-        const fallRate = (hitY - 20) / (selectedSong.audioUrl ? 1.4 : 2.15);
-        const y = hitY - remaining * fallRate;
-        tileEls[event.index].style.top = `${y}px`;
+        positionTile(event, songTime);
         if (event.judged) continue;
-        if (songTime > event.t + event.duration + HIT_WINDOW_EXTRA) missEvent(event);
+        if (event.holding) { updateHold(event); continue; }
+        const deadline = event.t + HIT_WINDOW;
+        if (songTime > deadline) missEvent(event);
       }
-      if (mode === 'mic' && currentPitch != null) {
-        const active = events.filter(event => !event.judged && songTime >= event.t - 0.12 && songTime <= event.t + event.duration + HIT_WINDOW_EXTRA)
-          .sort((a, b) => Math.abs(songTime - a.t) - Math.abs(songTime - b.t))[0];
-        if (active && Math.abs(currentPitch - active.midi) <= PITCH_TOLERANCE) hitEvent(active);
+      if (mode === 'mic') {
+        const nearby = events.filter(event => songTime >= event.t - HIT_WINDOW &&
+          songTime <= event.t + HIT_WINDOW)
+          .sort((a, b) => Math.abs(songTime - a.t) - Math.abs(songTime - b.t));
+        if (nearby[0] && currentPitch != null) {
+          $('pitchState').textContent = `Target ${midiName(nearby[0].midi)} · ${pitchDistance(currentPitch, nearby[0].midi) <= PITCH_TOLERANCE ? 'In tune' : 'Keep adjusting'}`;
+        }
+        if (currentPitch != null && pitchHistory.length >= 2) {
+          const match = nearby.find(event => !event.judged && !event.holding && pitchDistance(currentPitch, event.midi) <= PITCH_TOLERANCE);
+          if (match && state !== 'over') acceptEvent(match, songTime);
+        }
       }
       updateLyrics();
       const totalDuration = selectedSong.audioUrl ? selectedSong.clipEnd - selectedSong.clipStart : events.at(-1).t + events.at(-1).duration;
@@ -569,6 +820,8 @@
     }
 
     function backToMenu() {
+      stopMic();
+      releaseKeys();
       state = 'menu'; cancelAnimationFrame(animationFrame); stopBackingNotes(); backingAudio.pause(); backingAudioAudible = false;
       $('game').classList.remove('active'); $('menu').classList.add('active'); hideDialog();
       $('pauseBtn').textContent = 'PAUSE ‖';
@@ -582,19 +835,61 @@
       header.classList.remove('hidden');
     }
 
+    function keyFromEvent(event) {
+      if (event.code && /^Key[ASDF]$/.test(event.code)) return event.code.slice(3).toLowerCase();
+      const key = (event.key || '').toLowerCase();
+      return Object.prototype.hasOwnProperty.call(KEY_LANES, key) ? key : null;
+    }
+
+    function setKeyIndicator(key, down) {
+      const label = document.querySelectorAll('.lane-key span')[KEY_LANES[key]];
+      label?.classList.toggle('key-active', down);
+    }
+
+    function releaseKeys() {
+      heldKeys.forEach(key => setKeyIndicator(key, false));
+      heldKeys.clear();
+    }
+
+    async function restartRun() {
+      primeBackingAudio();
+      try {
+        if (mode === 'mic') await enableMic();
+        else await ensureAudioContext();
+        await startRun();
+      } catch (error) {
+        backingAudio.pause();
+        showToast(error.name === 'NotAllowedError' ? 'Allow microphone access to sing.' : error.message, 4500);
+      }
+    }
+
     function handleKey(event) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const laneKey = keyFromEvent(event);
+      if (laneKey && mode === 'keys' && (state === 'playing' || state === 'countdown')) {
+        event.preventDefault();
+        if (event.repeat || heldKeys.has(laneKey)) return;
+        heldKeys.add(laneKey);
+        setKeyIndicator(laneKey, true);
+        inputLane(KEY_LANES[laneKey]);
+        return;
+      }
       if (event.repeat) return;
-      const key = event.key.toLowerCase();
-      if (Object.prototype.hasOwnProperty.call(KEY_LANES, key)) inputLane(KEY_LANES[key]);
+      const key = (event.key || '').toLowerCase();
       if (key === 'escape') { event.preventDefault(); if (state === 'playing' || state === 'countdown' || state === 'paused') pauseGame(); }
-      if (key === 'r' && state === 'over') { primeBackingAudio(); startRun(); }
+      if (key === 'r' && state === 'over') restartRun();
+    }
+
+    function updateModeButton() {
+      $('modeBtn').innerHTML = `GAME MODE · ${mode === 'mic' ? 'MICROPHONE' : 'KEYBOARD'} <span class="arrow">⚙</span>`;
     }
 
     $('enterGameBtn').addEventListener('click', revealSongMenu);
     $('modeBtn').addEventListener('click', () => showDialog('mode'));
+    $('playSpeed').addEventListener('change', event => { draftSpeed = Number(event.target.value); });
     $('howBtn').addEventListener('click', () => {
       $('dialogKicker').textContent = 'THE RULES ARE PRETTY SIMPLE'; $('dialogTitle').textContent = 'Sing it. Or tap it.';
-      $('dialogText').textContent = 'In microphone mode, sing a steady vowel near the pitch of the falling word. The song is shifted to your comfortable range after calibration. In keyboard mode, press A, S, D or F when a tile reaches the coral line. Five missed words end the run.';
+      $('dialogText').textContent = 'In microphone mode, sing a steady vowel near the pitch of the falling word. The song is shifted to your comfortable range after calibration. In keyboard mode, press A, S, D or F when a tile reaches the coral line. Hold the key for long tiles. In microphone mode, sustain the pitch through long tiles. Hits have a half-second timing window on either side. The first three misses are free. After that, each miss costs a life.';
       $('modeChoices').classList.add('hidden'); $('calibrationBox').classList.add('hidden'); $('dialogMain').innerHTML = 'GOT IT <span class="arrow">↗</span>'; $('dialogMain').dataset.action = 'dismiss'; $('dialogCancel').textContent = 'CLOSE'; $('dialogOverlay').classList.add('show');
     });
     document.querySelectorAll('.choice').forEach(choice => choice.addEventListener('click', () => {
@@ -610,12 +905,12 @@
         if (mode === 'mic') { try { await enableMic(); } catch (error) { backingAudio.pause(); showToast(error.message); return; } }
         else { try { await ensureAudioContext(); } catch (error) { console.warn('Guide audio unavailable', error); } }
         startRun();
-      } else if (action === 'mode') { mode = draftMode; hideDialog(); }
+      } else if (action === 'mode') { mode = draftMode; gameSpeed = draftSpeed; updateModeButton(); hideDialog(); }
       else if (action === 'calibrate') calibrate();
       else if (action === 'calibrated') { hideDialog(); if (state === 'paused') resumeGame(); }
       else if (action === 'dismiss') hideDialog();
       else if (action === 'resume') resumeGame();
-      else if (action === 'restart') { primeBackingAudio(); startRun(); }
+      else if (action === 'restart') restartRun();
     });
     $('dialogCancel').addEventListener('click', () => {
       if (state === 'paused' && ['calibrate', 'calibrated'].includes($('dialogMain').dataset.action)) resumeGame();
@@ -635,7 +930,13 @@
       if (state === 'playing' || state === 'countdown') { state = 'paused'; pausedAt = performance.now(); }
       showDialog('calibrate'); $('dialogMain').dataset.action = 'calibrate';
     });
-    window.addEventListener('keydown', handleKey);
-    window.addEventListener('beforeunload', () => { micStream?.getTracks().forEach(track => track.stop()); });
+    window.addEventListener('keydown', handleKey, true);
+    window.addEventListener('keyup', event => {
+      const key = keyFromEvent(event);
+      if (key && heldKeys.delete(key)) setKeyIndicator(key, false);
+    }, true);
+    window.addEventListener('blur', releaseKeys);
+    window.addEventListener('beforeunload', stopMic);
+    updateModeButton();
     loadSongs();
   })();

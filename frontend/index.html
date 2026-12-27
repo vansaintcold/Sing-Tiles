@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f5f4ff">
   <meta name="description" content="A local-first singing rhythm game. Find the note, catch the tile, keep the song alive.">
   <title>Sing Tiles — Find the note</title>
-  <link rel="stylesheet" href="/styles.css?v=prepared-pitches-v1">
+  <link rel="stylesheet" href="/styles.css?v=lyric-sync-v1">
 </head>
 <body>
   <div class="shell">
@@ -50,14 +50,14 @@
         </div>
         <div class="stage">
           <div class="track-wrap">
-            <div class="track-top"><strong>THE DROP</strong><span>HIT THE NOTE ON THE LINE</span></div>
+            <div class="track-top"><strong>THE DROP</strong><span id="trackHint">HIT THE NOTE ON THE LINE</span></div>
             <div id="track" class="track">
               <div class="lane" data-lane="0"></div><div class="lane" data-lane="1"></div><div class="lane" data-lane="2"></div><div class="lane" data-lane="3"></div>
               <div class="hit-line"></div><div id="runner" class="runner" style="left:12.5%"></div>
             </div>
             <div class="lane-key"><span>A</span><span>S</span><span>D</span><span>F</span></div>
           </div>
-          <div class="lyrics-wrap">
+          <div class="lyrics-wrap" aria-label="Karaoke lyrics">
             <div id="lyricKicker" class="lyric-kicker">SING THE WORD · FOLLOW THE PITCH</div>
             <div class="lyrics-current"><div id="lyricPrev" class="lyric-prev">Ready when you are</div><div id="lyricWord" class="lyric-word">Take a breath.</div><div id="lyricNext" class="lyric-next">The first note is coming up…</div><div class="lyric-progress"><div id="lyricProgress"></div></div></div>
             <div class="lyrics-footer">
@@ -85,11 +85,20 @@
         <button class="choice" data-mode="mic"><strong>MICROPHONE</strong><small>Sing the melody. Your pitch is read on this device.</small></button>
         <button class="choice active" data-mode="keys"><strong>KEYBOARD</strong><small>Use A / S / D / F to practise the rhythm.</small></button>
       </div>
+      <label id="speedOptions" class="speed-options hidden">
+        Playback speed
+        <select id="playSpeed">
+          <option value="0.75">Slow · 75%</option>
+          <option value="0.85" selected>Relaxed · 85%</option>
+          <option value="1">Normal · 100%</option>
+        </select>
+      </label>
       <div id="calibrationBox" class="calibration"><strong>Quick tip:</strong> calibrate first. Hold one comfortable “ah” for two seconds and the song will shift into your vocal range.</div>
       <div class="dialog-actions"><button id="dialogMain" class="primary">START SONG <span class="arrow">↗</span></button><button id="dialogCancel" class="quiet-button">CANCEL</button></div>
     </div>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=prepared-pitches-v1" defer></script>
+  <audio id="backingAudio" preload="auto" hidden></audio>
+  <script src="/app.js?v=lyric-sync-v1" defer></script>
 </body>
 </html>
