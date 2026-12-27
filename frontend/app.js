@@ -1,7 +1,8 @@
 (() => {
     'use strict';
     const $ = (id) => document.getElementById(id);
-    const KEY_LANES = { a: 0, s: 1, d: 2, f: 3 };
+    const LANE_KEYS = ['a', 's', 'd', 'f'];
+    const KEY_LANES = Object.fromEntries(LANE_KEYS.map((key, lane) => [key, lane]));
     const NOTE_NAMES = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
     const PITCH_TOLERANCE = 4.2;
     const HIT_WINDOW_EXTRA = 0.78;
@@ -9,7 +10,9 @@
     let backingVolume = 0.28, activeBackingVoices = [], backingAudio = new Audio(), backingAudioAudible = false;
     const AUDIO_NOTE_LEAD_IN = 2;
     backingAudio.preload = 'auto';
-    let songs = [], selectedSong = null, mode = 'mic', audioContext = null, analyser = null, micStream = null, micBuffer = null;
+    let songs = [], selectedSong = null, mode = 'keys', audioContext = null, analyser = null, micStream = null, micBuffer = null;
+    let startingSong = false;
+    let draftMode = 'keys';
     let animationFrame = 0, lastPitchAt = 0, pitchHistory = [], currentPitch = null, calibrationOffset = 0, calibrationPitches = [];
     let state = 'menu', startedAt = 0, pausedAt = 0, pausedTotal = 0, songTime = 0, score = 0, streak = 0, lives = LIVES_MAX, best = 0, toastTimer = 0;
     let events = [], tileEls = [], laneEls = [], characterLane = 0;
@@ -174,25 +177,49 @@
       $('songGrid').innerHTML = '';
       songs.forEach((song, index) => {
         const button = document.createElement('button');
-        button.className = `song-card${song.id === selectedSong.id ? ' selected' : ''}`;
+        button.className = 'song-card';
         button.type = 'button';
+        button.setAttribute('aria-label', `Play ${song.title} by ${song.artist}`);
         button.innerHTML = `<div class="song-index">0${index+1} / ${String(songs.length).padStart(2,'0')}</div><div class="song-title"></div><div class="song-artist"></div><div class="song-meta"><span>${song.bpm} BPM</span><span class="pill">${song.tag}</span></div>`;
         button.querySelector('.song-title').textContent = song.title;
         button.querySelector('.song-artist').textContent = song.artist;
-        button.addEventListener('click', () => { selectedSong = song; renderSongs(); });
+        button.addEventListener('click', () => startSongFromCard(song, button));
         $('songGrid').appendChild(button);
       });
     }
 
+    async function startSongFromCard(song, button) {
+      if (startingSong) return;
+      startingSong = true;
+      selectedSong = song;
+      button.classList.add('starting');
+      button.setAttribute('aria-busy', 'true');
+      try {
+        if (song.audioUrl) primeBackingAudio();
+        if (mode === 'mic') await enableMic();
+        else await ensureAudioContext();
+        await startRun();
+      } catch (error) {
+        backingAudio.pause();
+        showToast(error.message || 'Could not start this song.');
+      } finally {
+        startingSong = false;
+        button.classList.remove('starting');
+        button.removeAttribute('aria-busy');
+      }
+    }
+
     function showDialog(kind = 'start') {
       const isCalibration = kind === 'calibrate';
+      const isMode = kind === 'mode';
+      if (isMode) draftMode = mode;
       $('dialogOverlay').classList.remove('result-screen');
       $('resultsStats').classList.add('hidden');
       $('dialogOverlay').classList.add('show');
       $('dialogKicker').textContent = isCalibration ? 'FIND YOUR COMFORTABLE REGISTER' : 'BEFORE THE FIRST NOTE';
       $('dialogTitle').textContent = isCalibration ? 'Calibrate your voice.' : 'How will you play?';
       $('dialogText').textContent = isCalibration ? 'Hold a steady “ah” for a couple of seconds. We’ll shift the melody to sit closer to your natural pitch.' : 'Sing a note to catch a tile, or use the keyboard while you learn the timing.';
-      $('dialogMain').innerHTML = isCalibration ? 'CALIBRATE <span class="arrow">↗</span>' : 'START SONG <span class="arrow">↗</span>';
+      $('dialogMain').innerHTML = isCalibration ? 'CALIBRATE <span class="arrow">↗</span>' : isMode ? 'SAVE MODE <span class="arrow">↗</span>' : 'START SONG <span class="arrow">↗</span>';
       $('modeChoices').classList.toggle('hidden', isCalibration);
       $('calibrationBox').classList.toggle('hidden', isCalibration || mode === 'keys' || Boolean(selectedSong?.audioUrl));
       document.querySelectorAll('.choice').forEach(choice => choice.classList.toggle('active', choice.dataset.mode === mode));
@@ -331,8 +358,15 @@
       events.forEach(event => {
         const tile = document.createElement('div');
         tile.className = 'tile word-tile';
-        tile.textContent = event.word;
-        tile.setAttribute('aria-label', event.word);
+        tile.dataset.lane = String(event.lane);
+        const key = document.createElement('span');
+        key.className = 'tile-key';
+        key.textContent = LANE_KEYS[event.lane].toUpperCase();
+        const word = document.createElement('span');
+        word.className = 'tile-word';
+        word.textContent = event.word;
+        tile.append(key, word);
+        tile.setAttribute('aria-label', `${event.word}, key ${LANE_KEYS[event.lane].toUpperCase()}`);
         tile.title = event.word;
         tile.style.top = '-60px';
         laneEls[event.lane].appendChild(tile);
@@ -557,16 +591,17 @@
     }
 
     $('enterGameBtn').addEventListener('click', revealSongMenu);
-    $('playBtn').addEventListener('click', () => showDialog('start'));
+    $('modeBtn').addEventListener('click', () => showDialog('mode'));
     $('howBtn').addEventListener('click', () => {
       $('dialogKicker').textContent = 'THE RULES ARE PRETTY SIMPLE'; $('dialogTitle').textContent = 'Sing it. Or tap it.';
       $('dialogText').textContent = 'In microphone mode, sing a steady vowel near the pitch of the falling word. The song is shifted to your comfortable range after calibration. In keyboard mode, press A, S, D or F when a tile reaches the coral line. Five missed words end the run.';
       $('modeChoices').classList.add('hidden'); $('calibrationBox').classList.add('hidden'); $('dialogMain').innerHTML = 'GOT IT <span class="arrow">↗</span>'; $('dialogMain').dataset.action = 'dismiss'; $('dialogCancel').textContent = 'CLOSE'; $('dialogOverlay').classList.add('show');
     });
     document.querySelectorAll('.choice').forEach(choice => choice.addEventListener('click', () => {
-      mode = choice.dataset.mode;
+      if ($('dialogMain').dataset.action === 'mode') draftMode = choice.dataset.mode;
+      else mode = choice.dataset.mode;
       document.querySelectorAll('.choice').forEach(item => item.classList.toggle('active', item === choice));
-      $('calibrationBox').classList.toggle('hidden', mode === 'keys' || Boolean(selectedSong?.audioUrl));
+      $('calibrationBox').classList.toggle('hidden', ( $('dialogMain').dataset.action === 'mode' ? draftMode : mode) === 'keys' || Boolean(selectedSong?.audioUrl));
     }));
     $('dialogMain').addEventListener('click', async () => {
       const action = $('dialogMain').dataset.action;
@@ -575,7 +610,8 @@
         if (mode === 'mic') { try { await enableMic(); } catch (error) { backingAudio.pause(); showToast(error.message); return; } }
         else { try { await ensureAudioContext(); } catch (error) { console.warn('Guide audio unavailable', error); } }
         startRun();
-      } else if (action === 'calibrate') calibrate();
+      } else if (action === 'mode') { mode = draftMode; hideDialog(); }
+      else if (action === 'calibrate') calibrate();
       else if (action === 'calibrated') { hideDialog(); if (state === 'paused') resumeGame(); }
       else if (action === 'dismiss') hideDialog();
       else if (action === 'resume') resumeGame();

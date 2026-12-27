@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f5f4ff">
   <meta name="description" content="A local-first singing rhythm game. Find the note, catch the tile, keep the song alive.">
   <title>Sing Tiles — Find the note</title>
-  <link rel="stylesheet" href="/styles.css?v=beat-pitch-map-v5-20261211">
+  <link rel="stylesheet" href="/styles.css?v=lane-keys-card-start-v1">
 </head>
 <body>
   <div class="shell">
@@ -30,7 +30,7 @@
         <div class="hero">
           <div class="hero-copy">
             <h1>Pick your jam!</h1>
-            <button id="playBtn" class="primary">PLAY <span class="arrow">▶</span></button>
+            <button id="modeBtn" class="primary">GAME MODE <span class="arrow">⚙</span></button>
           </div>
         </div>
         <section class="library">
@@ -82,14 +82,14 @@
         <div class="result-stat best-stat"><small>BEST SCORE</small><strong id="resultBest">00000</strong></div>
       </div>
       <div id="modeChoices" class="settings-row">
-        <button class="choice active" data-mode="mic"><strong>MICROPHONE</strong><small>Sing the melody. Your pitch is read on this device.</small></button>
-        <button class="choice" data-mode="keys"><strong>KEYBOARD</strong><small>Use A / S / D / F to practise the rhythm.</small></button>
+        <button class="choice" data-mode="mic"><strong>MICROPHONE</strong><small>Sing the melody. Your pitch is read on this device.</small></button>
+        <button class="choice active" data-mode="keys"><strong>KEYBOARD</strong><small>Use A / S / D / F to practise the rhythm.</small></button>
       </div>
       <div id="calibrationBox" class="calibration"><strong>Quick tip:</strong> calibrate first. Hold one comfortable “ah” for two seconds and the song will shift into your vocal range.</div>
       <div class="dialog-actions"><button id="dialogMain" class="primary">START SONG <span class="arrow">↗</span></button><button id="dialogCancel" class="quiet-button">CANCEL</button></div>
     </div>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=beat-pitch-map-v5-20261211" defer></script>
+  <script src="/app.js?v=lane-keys-card-start-v1" defer></script>
 </body>
 </html>

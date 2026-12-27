@@ -390,3 +390,8 @@ body{background:radial-gradient(ellipse at 8% 12%,#ffe5ab 0,transparent 27%),rad
 .lane:nth-child(3) .tile{background:linear-gradient(145deg,#58d4bf,#66b7e7);box-shadow:0 4px 0 #318c9c,0 7px 12px #318c9c1c;}
 .lane-key span:nth-child(2){color:#b16c32;background:#fff1d9;}
 .lane-key span:nth-child(3){color:#288e85;background:#e0f8f3;}
+
+.tile.word-tile{gap:4px;padding:0 3px;justify-content:flex-start;}
+.tile-key{flex:none;display:grid;place-items:center;width:17px;height:19px;border-radius:5px;background:#ffffffdf;color:#352b69;font:900 11px/1 var(--sans);}
+.tile-word{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.song-card.starting{outline:3px solid #fff;filter:brightness(.9);cursor:wait;}
