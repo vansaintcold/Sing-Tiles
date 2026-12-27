@@ -141,7 +141,8 @@
           "sky",
           60
         ]
-      ]
+      ],
+      "difficulty": "Easy"
     },
     {
       "id": "paper-moon",
@@ -266,7 +267,8 @@
           "moon",
           60
         ]
-      ]
+      ],
+      "difficulty": "Easy"
     },
     {
       "id": "no-signal",
@@ -391,7 +393,8 @@
           "silence",
           55
         ]
-      ]
+      ],
+      "difficulty": "Medium"
     }
   ]
 }

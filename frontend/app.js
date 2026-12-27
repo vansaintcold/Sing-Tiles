@@ -82,26 +82,12 @@
       backingAudio.play().catch(error => console.warn('Backing audio could not start', error));
     }
 
-    function groupPitchNotes(samples, song, fallbackMidi) {
-      const beatLength = 60 / Math.max(50, Number(song.bpm) || 100);
-      const total = song.clipEnd - song.clipStart;
-      const grouped = [];
-      for (let t = 0; t < total; t += beatLength) {
-        const inBeat = samples.filter(sample => sample.t >= t && sample.t < t + beatLength);
-        const midpoint = t + beatLength / 2;
-        const nearby = inBeat.length ? inBeat : [samples.reduce((best, sample) => Math.abs(sample.t - midpoint) < Math.abs(best.t - midpoint) ? sample : best, samples[0])].filter(Boolean);
-        if (!nearby.length && fallbackMidi == null) continue;
-        const midi = Math.round(nearby.length ? median(nearby.map(sample => sample.midi)) : fallbackMidi);
-        grouped.push({ t, duration: Math.min(0.82, beatLength * 0.78), word: midiName(midi), midi });
-      }
-      return grouped;
-    }
-
     async function generateAudioNoteMap(song) {
       if (song.mappedEvents?.length) return;
       const hasWords = Array.isArray(song.lyricWords) && song.lyricWords.length > 0;
+      if (!hasWords) throw new Error('Add timed lyrics before playing this song.');
       const signature = JSON.stringify(song.lyricWords || []).split('').reduce((hash, ch) => ((hash * 31) + ch.charCodeAt(0)) | 0, 0);
-      const mapCacheKey = `vocal-tiles-audio-map-v7-${song.id}-${song.clipStart}-${song.clipEnd}-${signature}`;
+      const mapCacheKey = `vocal-tiles-audio-map-v8-${song.id}-${song.clipStart}-${song.clipEnd}-${signature}`;
       try {
         const cachedMap = JSON.parse(localStorage.getItem(mapCacheKey) || 'null');
         if (Array.isArray(cachedMap) && cachedMap.length && (!hasWords || cachedMap.length === song.lyricWords.length)) {
@@ -151,8 +137,7 @@
         const midi = Math.round(median(inWord) ?? nearest.midi ?? fallbackMidi);
         return { t: start, duration: Math.max(0.12, Math.min(1.4, end - start)), word, midi };
       });
-      if (!hasWords) song.mappedEvents = groupPitchNotes(pitchSamples, song, fallbackMidi);
-      if (!song.mappedEvents.length) throw new Error(`Could not create pitch tiles for ${song.title}`);
+      if (!song.mappedEvents.length) throw new Error(`Could not create word tiles for ${song.title}`);
       song.rootMidi = Math.round(median(song.mappedEvents.map(event => event.midi)));
       try { localStorage.setItem(mapCacheKey, JSON.stringify(song.mappedEvents)); } catch (_) {}
     }
@@ -179,8 +164,13 @@
         const button = document.createElement('button');
         button.className = 'song-card';
         button.type = 'button';
-        button.setAttribute('aria-label', `Play ${song.title} by ${song.artist}`);
-        button.innerHTML = `<div class="song-index">0${index+1} / ${String(songs.length).padStart(2,'0')}</div><div class="song-title"></div><div class="song-artist"></div><div class="song-meta"><span>${song.bpm} BPM</span><span class="pill">${song.tag}</span></div>`;
+        button.disabled = !song.lyricsAvailable;
+        button.setAttribute('aria-label', `Play ${song.title} by ${song.artist}, ${song.difficulty}`);
+        button.innerHTML = `<div class="song-index">${String(index+1).padStart(2,'0')} / ${String(songs.length).padStart(2,'0')}</div><div class="song-title"></div><div class="song-artist"></div><div class="song-meta"><span>${song.bpm} BPM</span><span class="pill difficulty"></span></div>`;
+        const difficulty = ['Easy', 'Medium', 'Hard'].includes(song.difficulty) ? song.difficulty : 'Medium';
+        button.querySelector('.difficulty').textContent = difficulty;
+        button.querySelector('.difficulty').dataset.level = difficulty.toLowerCase();
+        if (button.disabled) button.title = 'Timed lyrics are needed for this song.';
         button.querySelector('.song-title').textContent = song.title;
         button.querySelector('.song-artist').textContent = song.artist;
         button.addEventListener('click', () => startSongFromCard(song, button));

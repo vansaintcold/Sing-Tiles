@@ -66,10 +66,16 @@ def load_catalogue():
         if not re.fullmatch(r"[a-z0-9-]+", song_id):
             raise ValueError("Invalid song ID")
         sidecar = LYRICS / f"{song_id}.lrc"
-        if sidecar.is_file() and "clipStart" in song and "clipEnd" in song:
+        word_map = LYRICS / f"{song_id}.json"
+        if word_map.is_file():
+            song["lyricWords"] = json.loads(word_map.read_text(encoding="utf-8"))
+        elif sidecar.is_file() and "clipStart" in song and "clipEnd" in song:
             song["lyricWords"] = read_lrc(sidecar, song["clipStart"], song["clipEnd"])
         song["lyricWords"] = song.get("lyricWords") or []
         song["events"] = song.get("events") or []
+        song["difficulty"] = song.get("difficulty", "Medium")
+        if song["difficulty"] not in ("Easy", "Medium", "Hard"):
+            song["difficulty"] = "Medium"
         song["lyricsAvailable"] = bool(song["lyricWords"] or song["events"])
     return catalogue
 

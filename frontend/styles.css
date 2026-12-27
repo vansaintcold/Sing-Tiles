@@ -395,3 +395,7 @@ body{background:radial-gradient(ellipse at 8% 12%,#ffe5ab 0,transparent 27%),rad
 .tile-key{flex:none;display:grid;place-items:center;width:17px;height:19px;border-radius:5px;background:#ffffffdf;color:#352b69;font:900 11px/1 var(--sans);}
 .tile-word{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .song-card.starting{outline:3px solid #fff;filter:brightness(.9);cursor:wait;}
+.song-meta .difficulty[data-level="easy"]{background:#d8ffe6;color:#175b37;}
+.song-meta .difficulty[data-level="medium"]{background:#fff0b8;color:#704b12;}
+.song-meta .difficulty[data-level="hard"]{background:#ffe0e7;color:#842744;}
+.song-card:disabled{cursor:not-allowed;opacity:.7;}

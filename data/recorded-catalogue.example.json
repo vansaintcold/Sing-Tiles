@@ -9,7 +9,8 @@
       "audioUrl": "/audio/instrumental/sorry.mp3",
       "pitchSourceUrl": "/audio/sorry.mp3",
       "clipStart": 48.5,
-      "clipEnd": 109.0
+      "clipEnd": 109.0,
+      "difficulty": "Medium"
     },
     {
       "id": "love-yourself",
@@ -20,7 +21,8 @@
       "audioUrl": "/audio/instrumental/love-yourself.mp3",
       "pitchSourceUrl": "/audio/love-yourself.mp3",
       "clipStart": 58.2,
-      "clipEnd": 95.0
+      "clipEnd": 95.0,
+      "difficulty": "Easy"
     },
     {
       "id": "baby",
@@ -31,7 +33,8 @@
       "audioUrl": "/audio/instrumental/baby.mp3",
       "pitchSourceUrl": "/audio/baby.mp3",
       "clipStart": 44.5,
-      "clipEnd": 91.6
+      "clipEnd": 91.6,
+      "difficulty": "Hard"
     },
     {
       "id": "delicate",
@@ -42,7 +45,8 @@
       "audioUrl": "/audio/instrumental/delicate.mp3",
       "pitchSourceUrl": "/audio/delicate.mp3",
       "clipStart": 73.3,
-      "clipEnd": 112.0
+      "clipEnd": 112.0,
+      "difficulty": "Medium"
     },
     {
       "id": "you-belong-with-me",
@@ -53,7 +57,8 @@
       "audioUrl": "/audio/instrumental/you-belong-with-me.mp3",
       "pitchSourceUrl": "/audio/you-belong-with-me.mp3",
       "clipStart": 59.5,
-      "clipEnd": 98.0
+      "clipEnd": 98.0,
+      "difficulty": "Hard"
     },
     {
       "id": "blank-space",
@@ -64,7 +69,8 @@
       "audioUrl": "/audio/instrumental/blank-space.mp3",
       "pitchSourceUrl": "/audio/blank-space.mp3",
       "clipStart": 55.3,
-      "clipEnd": 108.0
+      "clipEnd": 108.0,
+      "difficulty": "Hard"
     },
     {
       "id": "love-story",
@@ -75,7 +81,8 @@
       "audioUrl": "/audio/catalog/instrumental/love-story.wav",
       "pitchSourceUrl": "/audio/catalog/vocal/love-story.wav",
       "clipStart": 5,
-      "clipEnd": 65
+      "clipEnd": 65,
+      "difficulty": "Medium"
     },
     {
       "id": "perfect",
@@ -86,7 +93,8 @@
       "audioUrl": "/audio/catalog/instrumental/perfect.wav",
       "pitchSourceUrl": "/audio/catalog/vocal/perfect.wav",
       "clipStart": 5,
-      "clipEnd": 65
+      "clipEnd": 65,
+      "difficulty": "Easy"
     },
     {
       "id": "what-makes-you-beautiful",
@@ -97,7 +105,8 @@
       "audioUrl": "/audio/catalog/instrumental/what-makes-you-beautiful.wav",
       "pitchSourceUrl": "/audio/catalog/vocal/what-makes-you-beautiful.wav",
       "clipStart": 5,
-      "clipEnd": 65
+      "clipEnd": 65,
+      "difficulty": "Hard"
     },
     {
       "id": "night-changes",
@@ -108,7 +117,8 @@
       "audioUrl": "/audio/catalog/instrumental/night-changes.wav",
       "pitchSourceUrl": "/audio/catalog/vocal/night-changes.wav",
       "clipStart": 5,
-      "clipEnd": 65
+      "clipEnd": 65,
+      "difficulty": "Medium"
     },
     {
       "id": "just-the-way-you-are",
@@ -119,7 +129,8 @@
       "audioUrl": "/audio/catalog/instrumental/just-the-way-you-are.wav",
       "pitchSourceUrl": "/audio/catalog/vocal/just-the-way-you-are.wav",
       "clipStart": 5,
-      "clipEnd": 65
+      "clipEnd": 65,
+      "difficulty": "Medium"
     },
     {
       "id": "see-you-again",
@@ -130,7 +141,8 @@
       "audioUrl": "/audio/catalog/instrumental/see-you-again.wav",
       "pitchSourceUrl": "/audio/catalog/vocal/see-you-again.wav",
       "clipStart": 5,
-      "clipEnd": 65
+      "clipEnd": 65,
+      "difficulty": "Hard"
     },
     {
       "id": "let-her-go",
@@ -141,7 +153,8 @@
       "audioUrl": "/audio/catalog/instrumental/let-her-go.wav",
       "pitchSourceUrl": "/audio/catalog/vocal/let-her-go.wav",
       "clipStart": 5,
-      "clipEnd": 65
+      "clipEnd": 65,
+      "difficulty": "Medium"
     },
     {
       "id": "someone-you-loved",
@@ -152,7 +165,8 @@
       "audioUrl": "/audio/catalog/instrumental/someone-you-loved.wav",
       "pitchSourceUrl": "/audio/catalog/vocal/someone-you-loved.wav",
       "clipStart": 5,
-      "clipEnd": 65
+      "clipEnd": 65,
+      "difficulty": "Medium"
     },
     {
       "id": "a-thousand-years",
@@ -163,7 +177,8 @@
       "audioUrl": "/audio/catalog/instrumental/a-thousand-years.wav",
       "pitchSourceUrl": "/audio/catalog/vocal/a-thousand-years.wav",
       "clipStart": 5,
-      "clipEnd": 65
+      "clipEnd": 65,
+      "difficulty": "Easy"
     }
   ]
 }
