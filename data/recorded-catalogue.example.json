@@ -1,0 +1,169 @@
+{
+  "songs": [
+    {
+      "id": "sorry",
+      "title": "Sorry",
+      "artist": "Justin Bieber",
+      "tag": "POP",
+      "bpm": 100,
+      "audioUrl": "/audio/instrumental/sorry.mp3",
+      "pitchSourceUrl": "/audio/sorry.mp3",
+      "clipStart": 48.5,
+      "clipEnd": 109.0
+    },
+    {
+      "id": "love-yourself",
+      "title": "Love Yourself",
+      "artist": "Justin Bieber",
+      "tag": "POP",
+      "bpm": 100,
+      "audioUrl": "/audio/instrumental/love-yourself.mp3",
+      "pitchSourceUrl": "/audio/love-yourself.mp3",
+      "clipStart": 58.2,
+      "clipEnd": 95.0
+    },
+    {
+      "id": "baby",
+      "title": "Baby",
+      "artist": "Justin Bieber",
+      "tag": "POP",
+      "bpm": 130,
+      "audioUrl": "/audio/instrumental/baby.mp3",
+      "pitchSourceUrl": "/audio/baby.mp3",
+      "clipStart": 44.5,
+      "clipEnd": 91.6
+    },
+    {
+      "id": "delicate",
+      "title": "Delicate",
+      "artist": "Taylor Swift",
+      "tag": "POP",
+      "bpm": 95,
+      "audioUrl": "/audio/instrumental/delicate.mp3",
+      "pitchSourceUrl": "/audio/delicate.mp3",
+      "clipStart": 73.3,
+      "clipEnd": 112.0
+    },
+    {
+      "id": "you-belong-with-me",
+      "title": "You Belong with Me",
+      "artist": "Taylor Swift",
+      "tag": "POP",
+      "bpm": 130,
+      "audioUrl": "/audio/instrumental/you-belong-with-me.mp3",
+      "pitchSourceUrl": "/audio/you-belong-with-me.mp3",
+      "clipStart": 59.5,
+      "clipEnd": 98.0
+    },
+    {
+      "id": "blank-space",
+      "title": "Blank Space",
+      "artist": "Taylor Swift",
+      "tag": "POP",
+      "bpm": 96,
+      "audioUrl": "/audio/instrumental/blank-space.mp3",
+      "pitchSourceUrl": "/audio/blank-space.mp3",
+      "clipStart": 55.3,
+      "clipEnd": 108.0
+    },
+    {
+      "id": "love-story",
+      "title": "Love Story",
+      "artist": "Taylor Swift",
+      "tag": "POP",
+      "bpm": 119,
+      "audioUrl": "/audio/catalog/instrumental/love-story.wav",
+      "pitchSourceUrl": "/audio/catalog/vocal/love-story.wav",
+      "clipStart": 5,
+      "clipEnd": 65
+    },
+    {
+      "id": "perfect",
+      "title": "Perfect",
+      "artist": "Ed Sheeran",
+      "tag": "NOTES",
+      "bpm": 64,
+      "audioUrl": "/audio/catalog/instrumental/perfect.wav",
+      "pitchSourceUrl": "/audio/catalog/vocal/perfect.wav",
+      "clipStart": 5,
+      "clipEnd": 65
+    },
+    {
+      "id": "what-makes-you-beautiful",
+      "title": "What Makes You Beautiful",
+      "artist": "One Direction",
+      "tag": "NOTES",
+      "bpm": 125,
+      "audioUrl": "/audio/catalog/instrumental/what-makes-you-beautiful.wav",
+      "pitchSourceUrl": "/audio/catalog/vocal/what-makes-you-beautiful.wav",
+      "clipStart": 5,
+      "clipEnd": 65
+    },
+    {
+      "id": "night-changes",
+      "title": "Night Changes",
+      "artist": "One Direction",
+      "tag": "NOTES",
+      "bpm": 120,
+      "audioUrl": "/audio/catalog/instrumental/night-changes.wav",
+      "pitchSourceUrl": "/audio/catalog/vocal/night-changes.wav",
+      "clipStart": 5,
+      "clipEnd": 65
+    },
+    {
+      "id": "just-the-way-you-are",
+      "title": "Just the Way You Are",
+      "artist": "Bruno Mars",
+      "tag": "NOTES",
+      "bpm": 109,
+      "audioUrl": "/audio/catalog/instrumental/just-the-way-you-are.wav",
+      "pitchSourceUrl": "/audio/catalog/vocal/just-the-way-you-are.wav",
+      "clipStart": 5,
+      "clipEnd": 65
+    },
+    {
+      "id": "see-you-again",
+      "title": "See You Again",
+      "artist": "Wiz Khalifa ft. Charlie Puth",
+      "tag": "NOTES",
+      "bpm": 80,
+      "audioUrl": "/audio/catalog/instrumental/see-you-again.wav",
+      "pitchSourceUrl": "/audio/catalog/vocal/see-you-again.wav",
+      "clipStart": 5,
+      "clipEnd": 65
+    },
+    {
+      "id": "let-her-go",
+      "title": "Let Her Go",
+      "artist": "Passenger",
+      "tag": "NOTES",
+      "bpm": 75,
+      "audioUrl": "/audio/catalog/instrumental/let-her-go.wav",
+      "pitchSourceUrl": "/audio/catalog/vocal/let-her-go.wav",
+      "clipStart": 5,
+      "clipEnd": 65
+    },
+    {
+      "id": "someone-you-loved",
+      "title": "Someone You Loved",
+      "artist": "Lewis Capaldi",
+      "tag": "NOTES",
+      "bpm": 110,
+      "audioUrl": "/audio/catalog/instrumental/someone-you-loved.wav",
+      "pitchSourceUrl": "/audio/catalog/vocal/someone-you-loved.wav",
+      "clipStart": 5,
+      "clipEnd": 65
+    },
+    {
+      "id": "a-thousand-years",
+      "title": "A Thousand Years",
+      "artist": "Christina Perri",
+      "tag": "NOTES",
+      "bpm": 67,
+      "audioUrl": "/audio/catalog/instrumental/a-thousand-years.wav",
+      "pitchSourceUrl": "/audio/catalog/vocal/a-thousand-years.wav",
+      "clipStart": 5,
+      "clipEnd": 65
+    }
+  ]
+}

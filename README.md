@@ -13,3 +13,5 @@ The public demo includes practice songs. Recordings and timed lyrics are not bun
 Provide `lyricWords` as [start, end, word] triples in seconds relative to the clip start, or place a local LRC file at `data/lyrics/<id>.lrc`. LRC timestamps refer to the full recording. Enhanced word timestamps are supported; line timestamps are divided evenly among words. Without lyrics, the game shows pitch tiles labeled with note names. Pitch estimates from mixed recordings can be inaccurate.
 
 Microphone processing stays in the browser. Use headphones to reduce feedback.
+
+The file `data/recorded-catalogue.example.json` lists the recorded tracks from the local project. To enable a track, add its entry to `data/songs.json`, supply the corresponding audio files at the listed paths, and add its timed lyrics. The example contains metadata only.
