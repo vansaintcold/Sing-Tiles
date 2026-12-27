@@ -1,0 +1,15 @@
+# Sing Tiles
+
+A local singing rhythm game with falling word tiles, microphone pitch matching and keyboard practice.
+
+## Run
+
+Install Python 3.10 or newer, then run `python3 server.py`. Open http://127.0.0.1:8000 in a browser and allow microphone access if using microphone mode. Use A, S, D and F for keyboard mode; Esc pauses.
+
+## Add your own recordings
+
+The public demo includes practice songs. Recordings and timed lyrics are not bundled. Add audio you have permission to use under `frontend/audio/` and add a catalogue entry in `data/songs.json` with `id`, `title`, `artist`, `tag`, `bpm`, `audioUrl`, `clipStart` and `clipEnd`. Optionally set `pitchSourceUrl` to a separate vocal recording for pitch analysis.
+
+Provide `lyricWords` as [start, end, word] triples in seconds relative to the clip start, or place a local LRC file at `data/lyrics/<id>.lrc`. LRC timestamps refer to the full recording. Enhanced word timestamps are supported; line timestamps are divided evenly among words. Without lyrics, the game shows pitch tiles labeled with note names. Pitch estimates from mixed recordings can be inaccurate.
+
+Microphone processing stays in the browser. Use headphones to reduce feedback.

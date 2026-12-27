@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4ff">
+  <meta name="description" content="A local-first singing rhythm game. Find the note, catch the tile, keep the song alive.">
+  <title>Sing Tiles — Find the note</title>
+  <link rel="stylesheet" href="/styles.css?v=beat-pitch-map-v5-20261211">
+</head>
+<body>
+  <div class="shell">
+    <header id="mainTopbar" class="topbar hidden">
+      <div class="brand"><span class="brand-mark">♪</span><span>SING TILES</span></div>
+      <button id="howBtn" class="help-button" aria-label="How to play" title="How to play">?</button>
+    </header>
+
+    <main>
+      <section id="welcome" class="welcome-screen active" aria-label="Start Sing Tiles">
+        <div class="welcome-stage" aria-hidden="true"></div>
+        <div class="welcome-content">
+          <div class="welcome-emblem" aria-hidden="true">♪</div>
+          <h1>SING TILES</h1>
+          <div class="welcome-subtitle">SING ALONG · CATCH THE BEAT</div>
+          <button id="enterGameBtn" class="primary start-button">START <span>▶</span></button>
+        </div>
+      </section>
+
+      <section id="menu" class="screen">
+        <div class="hero">
+          <div class="hero-copy">
+            <h1>Pick your jam!</h1>
+            <button id="playBtn" class="primary">PLAY <span class="arrow">▶</span></button>
+          </div>
+        </div>
+        <section class="library">
+          <div id="songGrid" class="song-grid" aria-label="Available songs"></div>
+        </section>
+      </section>
+
+      <section id="game" class="screen">
+        <div class="game-head">
+          <div class="game-title"><small id="songArtist">SING TILES ORIGINAL</small><span id="songName">Paper Moon</span></div>
+          <div class="game-tools"><label class="backing-control" for="backingVolume"><span>BACKING</span><input id="backingVolume" type="range" min="0" max="100" value="28" aria-label="Backing accompaniment volume"><output id="backingVolumeLabel" for="backingVolume">28%</output></label><button id="calibrateBtn" class="quiet-button">CALIBRATE</button><button id="pauseBtn" class="quiet-button">PAUSE ‖</button><button id="exitBtn" class="quiet-button">EXIT ×</button></div>
+        </div>
+        <div class="hud">
+          <div class="hud-block"><div><div class="hud-label">SCORE</div><div id="score" class="hud-value">00000</div></div><div><div class="hud-label">BEST</div><div id="best" class="hud-value">00000</div></div></div>
+          <div class="hud-block center"><div><div class="hud-label">STREAK</div><div id="streak" class="hud-value">× 0</div></div></div>
+          <div class="hud-block right"><div><div class="hud-label">LIVES</div><div id="lives" class="lives"><i class="life"></i><i class="life"></i><i class="life"></i><i class="life"></i><i class="life"></i></div></div></div>
+        </div>
+        <div class="stage">
+          <div class="track-wrap">
+            <div class="track-top"><strong>THE DROP</strong><span>HIT THE NOTE ON THE LINE</span></div>
+            <div id="track" class="track">
+              <div class="lane" data-lane="0"></div><div class="lane" data-lane="1"></div><div class="lane" data-lane="2"></div><div class="lane" data-lane="3"></div>
+              <div class="hit-line"></div><div id="runner" class="runner" style="left:12.5%"></div>
+            </div>
+            <div class="lane-key"><span>A</span><span>S</span><span>D</span><span>F</span></div>
+          </div>
+          <div class="lyrics-wrap">
+            <div id="lyricKicker" class="lyric-kicker">SING THE WORD · FOLLOW THE PITCH</div>
+            <div class="lyrics-current"><div id="lyricPrev" class="lyric-prev">Ready when you are</div><div id="lyricWord" class="lyric-word">Take a breath.</div><div id="lyricNext" class="lyric-next">The first note is coming up…</div><div class="lyric-progress"><div id="lyricProgress"></div></div></div>
+            <div class="lyrics-footer">
+              <div class="pitch-readout"><strong id="pitchName">— —</strong><small id="pitchLabel">MIC NOT STARTED</small><div class="meter"><div id="pitchMeter" class="meter-fill"></div></div></div>
+              <div id="pitchState" class="pitch-state">Choose microphone or keyboard mode to begin.</div>
+            </div>
+          </div>
+        </div>
+        <div class="game-status"><span id="modeLabel">MODE · MICROPHONE</span><span id="timeLabel">00:00 / 00:00</span><span>ESC TO PAUSE</span></div>
+      </section>
+    </main>
+    <footer class="footer"><span>SING TILES © LOCAL BUILD</span><span>NO ACCOUNTS · NO CLOUD · NO AUDIO UPLOADS</span></footer>
+  </div>
+
+  <div id="dialogOverlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+    <div class="dialog">
+      <div id="dialogKicker" class="dialog-kicker">BEFORE THE FIRST NOTE</div>
+      <h2 id="dialogTitle">How will you play?</h2>
+      <p id="dialogText">Sing along and match the pitch, or use the keyboard while you learn the timing. You can calibrate your range during the run.</p>
+      <div id="resultsStats" class="results-stats hidden" aria-live="polite">
+        <div class="result-stat"><small>CURRENT SCORE</small><strong id="resultScore">00000</strong></div>
+        <div class="result-stat best-stat"><small>BEST SCORE</small><strong id="resultBest">00000</strong></div>
+      </div>
+      <div id="modeChoices" class="settings-row">
+        <button class="choice active" data-mode="mic"><strong>MICROPHONE</strong><small>Sing the melody. Your pitch is read on this device.</small></button>
+        <button class="choice" data-mode="keys"><strong>KEYBOARD</strong><small>Use A / S / D / F to practise the rhythm.</small></button>
+      </div>
+      <div id="calibrationBox" class="calibration"><strong>Quick tip:</strong> calibrate first. Hold one comfortable “ah” for two seconds and the song will shift into your vocal range.</div>
+      <div class="dialog-actions"><button id="dialogMain" class="primary">START SONG <span class="arrow">↗</span></button><button id="dialogCancel" class="quiet-button">CANCEL</button></div>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js?v=beat-pitch-map-v5-20261211" defer></script>
+</body>
+</html>
