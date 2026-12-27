@@ -86,6 +86,16 @@
       if (song.mappedEvents?.length) return;
       const hasWords = Array.isArray(song.lyricWords) && song.lyricWords.length > 0;
       if (!hasWords) throw new Error('Add timed lyrics before playing this song.');
+      // Use prepared word pitches when available so opening a song is immediate.
+      if (Array.isArray(song.wordPitches) && song.wordPitches.length === song.lyricWords.length &&
+          song.wordPitches.every(Number.isFinite)) {
+        song.mappedEvents = song.lyricWords.map(([start, end, word], index) => ({
+          t: start, duration: Math.max(0.12, Math.min(1.4, end - start)),
+          word, midi: song.wordPitches[index]
+        }));
+        song.rootMidi = Math.round(median(song.wordPitches));
+        return;
+      }
       const signature = JSON.stringify(song.lyricWords || []).split('').reduce((hash, ch) => ((hash * 31) + ch.charCodeAt(0)) | 0, 0);
       const mapCacheKey = `vocal-tiles-audio-map-v8-${song.id}-${song.clipStart}-${song.clipEnd}-${signature}`;
       try {

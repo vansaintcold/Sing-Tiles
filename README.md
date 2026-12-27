@@ -21,3 +21,7 @@ Set each song's `difficulty` to `Easy`, `Medium` or `Hard` to show its level. Ti
 ## Transcribe local recordings
 
 On Apple Silicon, install ffmpeg and `mlx-whisper` in a Python environment, then run `python3 scripts/transcribe_words.py`. Add `--song ID` to process one song. The first run downloads speech model weights. Audio processing stays local. Generated word maps can contain recognition errors, especially with singing. Review them against the recording before use.
+
+## Prepare pitches before playback
+
+For faster song startup, install ffmpeg, numpy and scipy, then run `python3 scripts/precompute_word_pitches.py` from the project folder. The script estimates pitches from local recordings and saves them alongside the timed words in the catalogue. Run it again after changing word timings or recordings. The game can still calculate pitches in the browser when prepared pitches are absent.
